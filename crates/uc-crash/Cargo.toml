@@ -1,0 +1,12 @@
+[package]
+name = "uc-crash"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Read UDK crash minidumps and Launch logs: exception, native stack, script warnings and script stack before the crash"
+
+[[bin]]
+name = "uc-crash"
+path = "src/bin/uc_crash.rs"
+
+[dependencies]

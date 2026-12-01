@@ -1,0 +1,16 @@
+[package]
+name = "uc-mcp"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "UnrealScript MCP server: the language server's code understanding for agents, over stdio"
+
+[dependencies]
+uc-syntax = { path = "../uc-syntax" }
+uc-sema = { path = "../uc-sema" }
+uc-crash = { path = "../uc-crash" }
+serde_json = "1"
+
+[[bin]]
+name = "uc-mcp"
+path = "src/main.rs"

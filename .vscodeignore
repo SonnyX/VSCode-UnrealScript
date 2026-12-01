@@ -1,0 +1,11 @@
+# the vsix carries the extension, the grammar, the icon and the two bundled binaries in server/
+crates/**
+target/**
+docs/**
+.github/**
+images/icon.svg
+Cargo.toml
+Cargo.lock
+**/*.map
+.vscode/**
+.gitignore

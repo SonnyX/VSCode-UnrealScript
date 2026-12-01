@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/uc-syntax",
+    "crates/uc-sema",
+    "crates/uc-crash",
+    "crates/uc-lsp",
+    "crates/uc-mcp",
+]
+
+[workspace.package]
+edition = "2021"
+version = "1.0.0"
+license = "MIT"
+repository = "https://github.com/SonnyX/VSCode-UnrealScript"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true

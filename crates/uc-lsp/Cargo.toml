@@ -1,0 +1,27 @@
+[package]
+name = "uc-lsp"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "UnrealScript language server (protocol, caching, code actions) on top of uc-syntax and uc-sema"
+
+[dependencies]
+uc-syntax = { path = "../uc-syntax" }
+uc-sema = { path = "../uc-sema" }
+uc-crash = { path = "../uc-crash" }
+lsp-server = "0.7"
+lsp-types = "0.97"
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+crossbeam-channel = "0.5"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "uc-lsp"
+path = "src/main.rs"
+
+[[bin]]
+name = "uc-fold-check"
+path = "src/bin/fold_check.rs"

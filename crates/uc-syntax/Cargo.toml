@@ -1,0 +1,12 @@
+[package]
+name = "uc-syntax"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "UnrealScript (UE3/UDK) lexer, parser and syntax tree"
+
+[[bin]]
+name = "uc-parse-check"
+path = "src/bin/parse_check.rs"
+
+[dependencies]

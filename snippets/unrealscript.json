@@ -1,0 +1,151 @@
+{
+  "Class": {
+    "prefix": "class",
+    "description": "A new class with defaultproperties",
+    "body": [
+      "class ${TM_FILENAME_BASE} extends ${1:Actor}${2:\n\tplaceable};",
+      "",
+      "$0",
+      "",
+      "defaultproperties",
+      "{",
+      "}"
+    ]
+  },
+  "Function": {
+    "prefix": "function",
+    "description": "A function",
+    "body": ["${1:simulated }function ${2:Name}(${3})", "{", "\t$0", "}"]
+  },
+  "Event": {
+    "prefix": "event",
+    "description": "An event",
+    "body": ["event ${1:PostBeginPlay}(${2})", "{", "\tsuper.${1}(${2/(\\w+\\s+)*(\\w+)/$2/});", "\t$0", "}"]
+  },
+  "State": {
+    "prefix": "state",
+    "description": "A state with BeginState/EndState and state code",
+    "body": [
+      "${1:simulated }state ${2:Name}",
+      "{",
+      "\tevent BeginState(name PreviousStateName)",
+      "\t{",
+      "\t\t$0",
+      "\t}",
+      "",
+      "\tevent EndState(name NextStateName)",
+      "\t{",
+      "\t}",
+      "",
+      "Begin:",
+      "\tSleep(${3:1.0});",
+      "\tGoto('Begin');",
+      "}"
+    ]
+  },
+  "Replication block": {
+    "prefix": "replication",
+    "description": "A replication block",
+    "body": [
+      "replication",
+      "{",
+      "\tif (bNetDirty${1: && Role == ROLE_Authority})",
+      "\t\t${2:Var};",
+      "\tif (bNetInitial && bNetOwner)",
+      "\t\t${3:OwnerVar};",
+      "}"
+    ]
+  },
+  "RepNotify variable": {
+    "prefix": "repnotify",
+    "description": "A RepNotify variable with its ReplicatedEvent handler",
+    "body": [
+      "var repnotify ${1:int} ${2:Value};",
+      "",
+      "simulated event ReplicatedEvent(name VarName)",
+      "{",
+      "\tif (VarName == '${2}')",
+      "\t{",
+      "\t\t$0",
+      "\t}",
+      "\telse",
+      "\t{",
+      "\t\tsuper.ReplicatedEvent(VarName);",
+      "\t}",
+      "}"
+    ]
+  },
+  "Server function": {
+    "prefix": "serverfunc",
+    "description": "A client-to-server RPC (no return value: replicated functions answer nobody)",
+    "body": ["reliable server function Server${1:Name}(${2})", "{", "\t$0", "}"]
+  },
+  "Client function": {
+    "prefix": "clientfunc",
+    "description": "A server-to-owning-client RPC",
+    "body": ["reliable client function Client${1:Name}(${2})", "{", "\t$0", "}"]
+  },
+  "defaultproperties": {
+    "prefix": "defaultproperties",
+    "description": "A defaultproperties block",
+    "body": ["defaultproperties", "{", "\t$0", "}"]
+  },
+  "Subobject": {
+    "prefix": "beginobject",
+    "description": "A component subobject in defaultproperties",
+    "body": [
+      "Begin Object Class=${1:StaticMeshComponent} Name=${2:MyComponent}",
+      "\t$0",
+      "End Object",
+      "Components.Add(${2})"
+    ]
+  },
+  "Timer": {
+    "prefix": "timer",
+    "description": "Start a named timer and its function",
+    "body": [
+      "SetTimer(${1:1.0}, ${2:false}, nameof(${3:OnTimer}));",
+      "$0",
+      "",
+      "function ${3}()",
+      "{",
+      "}"
+    ]
+  },
+  "foreach actors": {
+    "prefix": "foreach",
+    "description": "Iterate over actors of a class",
+    "body": ["foreach ${1|DynamicActors,AllActors,VisibleCollidingActors,WorldInfo.AllPawns|}(class'${2:Pawn}', ${3:P})", "{", "\t$0", "}"]
+  },
+  "for loop": {
+    "prefix": "for",
+    "description": "Loop over an array",
+    "body": ["for (${1:i} = 0; ${1} < ${2:Array}.Length; ${1}++)", "{", "\t$0", "}"]
+  },
+  "switch": {
+    "prefix": "switch",
+    "description": "A switch statement",
+    "body": ["switch (${1:Value})", "{", "\tcase ${2:0}:", "\t\t$0", "\t\tbreak;", "\tdefault:", "\t\tbreak;", "}"]
+  },
+  "Log": {
+    "prefix": "log",
+    "description": "`log with the class and function name",
+    "body": ["`log(\"[\" $ self $ \"] ${TM_FILENAME_BASE}.${1:Function}: \" $ ${2:value});"]
+  },
+  "Kismet action": {
+    "prefix": "seqact",
+    "description": "A Kismet sequence action class body",
+    "body": [
+      "event Activated()",
+      "{",
+      "\t$0",
+      "}",
+      "",
+      "defaultproperties",
+      "{",
+      "\tObjName=\"${1:My Action}\"",
+      "\tObjCategory=\"${2:Custom}\"",
+      "}"
+    ]
+  }
+}

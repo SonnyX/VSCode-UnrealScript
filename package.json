@@ -1,0 +1,1609 @@
+{
+  "name": "unrealscript",
+  "displayName": "UnrealScript Language Server",
+  "description": "UnrealScript (UE3/UDK) language support: fast workspace index, diagnostics from more than 100 lint and compiler checks, navigation, completion, refactorings, crash triage, and a built-in MCP server that gives chat agents the same code understanding.",
+  "version": "1.0.0",
+  "publisher": "RvdW",
+  "license": "MIT",
+  "icon": "images/icon.png",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/SonnyX/VSCode-UnrealScript.git"
+  },
+  "bugs": {
+    "url": "https://github.com/SonnyX/VSCode-UnrealScript/issues"
+  },
+  "homepage": "https://github.com/SonnyX/VSCode-UnrealScript#readme",
+  "keywords": [
+    "unrealscript",
+    "unreal",
+    "udk",
+    "ue3",
+    "uc",
+    "language server",
+    "mcp"
+  ],
+  "galleryBanner": {
+    "color": "#1b1f2a",
+    "theme": "dark"
+  },
+  "engines": {
+    "vscode": "^1.101.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters",
+    "Formatters",
+    "Snippets"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:**/*.uc",
+    "onCommand:workbench.action.tasks.runTask",
+    "onCommand:unrealscript.crashReport",
+    "onCustomEditor:unrealscript.crashDump"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "unrealscript",
+        "aliases": [
+          "UnrealScript",
+          "unrealscript",
+          "uc"
+        ],
+        "extensions": [
+          ".uc",
+          ".uci"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "unrealscript",
+        "scopeName": "source.unrealscript",
+        "path": "./syntaxes/unrealscript.tmLanguage.json"
+      }
+    ],
+    "semanticTokenScopes": [
+      {
+        "language": "unrealscript",
+        "scopes": {
+          "namespace": [
+            "entity.name.namespace.state.unrealscript"
+          ],
+          "property": [
+            "variable.other.property.unrealscript"
+          ],
+          "property.readonly": [
+            "variable.other.constant.property.unrealscript"
+          ],
+          "macro": [
+            "entity.name.function.preprocessor.unrealscript"
+          ]
+        }
+      }
+    ],
+    "configuration": {
+      "title": "UnrealScript",
+      "properties": {
+        "unrealscript.server.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to `uc-lsp` (`uc-lsp.exe`). Empty: the server bundled with the extension, then `uc-lsp` on PATH."
+        },
+        "unrealscript.sourceRoots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Folders to index (e.g. `C:\\\\UDK\\\\Development\\\\Src`). Empty: the workspace folders."
+        },
+        "unrealscript.workspaceDiagnostics": {
+          "type": "boolean",
+          "default": true,
+          "description": "Check every file in the background (not only open ones)."
+        },
+        "unrealscript.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Log the protocol traffic to the output channel."
+        },
+        "unrealscript.diagnostics.rules": {
+          "type": "object",
+          "default": {},
+          "properties": {
+            "unknown-timer": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "SetTimer/ClearTimer/IsTimerActive name a function that does not exist"
+            },
+            "timer-params": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "timer function takes parameters; the timer passes zero/None for them"
+            },
+            "unknown-state": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "GotoState/PushState/IsInState name a state that does not exist"
+            },
+            "unknown-label": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "GotoState label does not exist in the target state"
+            },
+            "unknown-repnotify": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "ReplicatedEvent checks a variable name that does not exist or is not repnotify"
+            },
+            "repnotify-unhandled": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "repnotify variable never handled in ReplicatedEvent"
+            },
+            "unknown-default": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "defaultproperties key that is not a property; UCC ignores the line"
+            },
+            "duplicate-default": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "same defaultproperties key set twice; the last one wins"
+            },
+            "near-miss-override": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "function name is one typo away from an inherited function"
+            },
+            "override-params": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "override has different parameters than the function it overrides"
+            },
+            "dropped-simulated": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "override drops `simulated`, so it no longer runs on clients"
+            },
+            "missing-super": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "lifecycle event override never calls Super"
+            },
+            "actor-setter": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "direct write to an engine-managed Actor field instead of its setter"
+            },
+            "arg-count": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "wrong number of arguments"
+            },
+            "latent-call": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "latent function called outside state code"
+            },
+            "static-instance": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "instance member used in a static function"
+            },
+            "default-write": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "class default changed at runtime; affects every later instance"
+            },
+            "runaway-loop": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "loop with no latent call, break or exit: the script aborts as a runaway loop"
+            },
+            "infinite-recursion": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "function always calls itself"
+            },
+            "struct-temp": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "assigning to a field of a temporary struct copy has no effect"
+            },
+            "foreach-copy": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "foreach over a struct array gives copies; changes are lost"
+            },
+            "remove-in-loop": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "array element removed while counting up; the next element is skipped"
+            },
+            "index-out-of-range": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "array index is always out of range"
+            },
+            "client-none": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "server-only object used in a simulated function without a Role or NetMode check"
+            },
+            "fallthrough": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "switch case falls through into the next case"
+            },
+            "unchecked-cast": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "cast result used without a None check"
+            },
+            "unchecked-spawn": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "Spawn result used without a None check; Spawn can fail"
+            },
+            "after-destroy": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "code runs after Destroy() on a destroyed actor"
+            },
+            "state-recursion": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "GotoState in EndState, or Destroy in Destroyed"
+            },
+            "int-division": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "integer division assigned to a float truncates"
+            },
+            "enum-mismatch": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "comparing values of two different enum types"
+            },
+            "float-equality": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "off",
+              "description": "exact equality on floats is rarely true"
+            },
+            "unassigned-local": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "object local is read but never assigned; it is always None"
+            },
+            "unused-local": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "local variable is never used"
+            },
+            "shadowing": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "local or parameter hides a class variable"
+            },
+            "unreachable": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "code after return, break or goto never runs"
+            },
+            "missing-return": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "function can reach its end without returning a value"
+            },
+            "rpc-return": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "the result of a replicated function is used on the other machine, where it is never filled in"
+            },
+            "config-class": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "config variable in a class without config(...)"
+            },
+            "spawn-abstract": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "Spawn of an abstract class always fails"
+            },
+            "new-actor": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "actors must be created with Spawn, not new"
+            },
+            "obsolete-ref": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "reference to a class in an X- (excluded) folder"
+            },
+            "unused-private": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "private member is never used"
+            },
+            "hot-allactors": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "AllActors/DynamicActors in a per-frame function"
+            },
+            "hot-reliable": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "reliable replicated function called every frame"
+            },
+            "client-write": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "replicated variable written in simulated code without a Role check; the next update overwrites it on clients"
+            },
+            "client-controller": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "a pawn's Controller used in simulated code without a None check; it is None for pawns other players own"
+            },
+            "simulated-call": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "simulated function calls a non-simulated one, which does nothing on clients"
+            },
+            "never-cleared": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "delegate added to, or looping timer set on, another object and never cleared"
+            },
+            "hot-replicated-write": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "replicated variable written every frame"
+            },
+            "hot-expensive": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "expensive call (object lookup, config save, console command) every frame"
+            },
+            "hot-spawn": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "Spawn every frame"
+            },
+            "delegate-signature": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "function assigned to a delegate has different parameters or return type"
+            },
+            "bad-default-value": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "defaultproperties value does not fit the property's type, or a static array index is out of range"
+            },
+            "byte-overflow": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "value outside 0..255 stored in a byte"
+            },
+            "unused-var": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "class variable no code in the workspace uses"
+            },
+            "unused-function": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "function nothing in the workspace calls"
+            },
+            "server-trust": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "server function stores a client-chosen number without a range check"
+            },
+            "hot-quadratic": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "array Find inside a loop in a per-frame function"
+            },
+            "hot-log": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "logging in a per-frame function"
+            },
+            "out-arg": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "out parameter given something that is not a variable"
+            },
+            "arg-type": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "literal argument of the wrong kind (a string for an object, None for a number)"
+            },
+            "assign-const": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "assignment to a const, a const variable or a function result"
+            },
+            "deprecated-ref": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "code uses a variable marked deprecated"
+            },
+            "unused-param": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "parameter the function never uses"
+            },
+            "unused-state": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "state nothing in the workspace enters"
+            },
+            "unchecked-load": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "DynamicLoadObject or FindObject result used without a None check"
+            },
+            "magic-number": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "off",
+              "description": "number literal equal to a const that is already declared"
+            },
+            "none-deref": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "object is None on every path that reaches this access"
+            },
+            "none-path": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "object can be None here: an earlier None check or assignment lets the None case through"
+            },
+            "check-after-use": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "None check of an object that was already used without one"
+            },
+            "redundant-none-check": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "None check whose outcome is already known on every path"
+            },
+            "dead-store": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "value assigned to a local is never read"
+            },
+            "repl-unread": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "replicated variable that no code reads"
+            },
+            "repl-constant": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "replicated variable that no code changes"
+            },
+            "repnotify-none": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "replicated reference used in its RepNotify without a None check; the actor may not have arrived yet"
+            },
+            "early-replicated-read": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "simulated PostBeginPlay/PreBeginPlay reads a replicated variable that clients have not received yet"
+            },
+            "unchecked-return": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "result of a function that can return None is used without a check"
+            },
+            "hot-complexity": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "per-frame function reaches a walk over every actor through its calls"
+            },
+            "nested-iteration": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "walk over every actor inside another: O(n\\u{b2}) per call"
+            },
+            "ini-unknown-key": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "ini key in the class's section that no config variable reads"
+            },
+            "loc-unknown-key": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "int key in the class's section that no localized variable or Localize call uses"
+            },
+            "loc-missing": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "Localize call for a key the package's .int file does not have"
+            },
+            "loc-empty": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "localized variable the code reads with no text in the .int file and no default"
+            },
+            "duplicate-code": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "function body identical to one in an unrelated class (renamed identifiers included)"
+            },
+            "drifted-copy": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "same-named function in an unrelated class that is mostly the same code: a copy that drifted"
+            },
+            "impossible-cast": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "cast between unrelated classes: always None"
+            },
+            "redundant-cast": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "cast to a class the value already is"
+            },
+            "impossible-isa": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "IsA test between unrelated classes: always false"
+            },
+            "type-mismatch": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "object of a class that does not fit where it is stored, passed or returned (UCC: Type mismatch)"
+            },
+            "condition-type": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "if/while condition that is a number, object or string instead of a bool"
+            },
+            "return-value": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "`return` with a value in a function that returns nothing"
+            },
+            "no-effect": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "statement that computes a value and drops it (UCC: Expression has no effect)"
+            },
+            "override-specifiers": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "error",
+              "description": "override differs from the parent in static, latent or iterator (UCC rejects it)"
+            },
+            "string-switch-element": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "switch on an element of a string array: the engine compares memory, so no case matches"
+            },
+            "index-range": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "array index (constant or loop counter) past the end of the array"
+            },
+            "divide-by-zero": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "division by a literal zero"
+            },
+            "zero-divisor": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "divisor that can be 0: an array Length or a counter that may never count"
+            },
+            "none-arg": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "None passed for a parameter the called function uses as an object without a test"
+            },
+            "client-taint": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "value sent by the client reaches an array index, loop bound, Spawn or command without a check"
+            },
+            "state-timer": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "looping timer started in BeginState that the state never clears"
+            },
+            "push-without-pop": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "PushState with no PopState anywhere in the class family"
+            },
+            "array-only-grows": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "dynamic array that code adds to after start-up but nothing shrinks"
+            },
+            "write-only-var": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "member variable that is assigned but never read"
+            },
+            "duplicate-condition": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "else-if branch tests the same condition as an earlier branch"
+            },
+            "identical-branches": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "if and else branches do the same thing"
+            },
+            "same-operands": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "both operands of a comparison or logic operator are the same expression"
+            },
+            "repeated-chain": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "info",
+              "description": "long member chain evaluated many times in per-frame code"
+            },
+            "struct-copy": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "hint",
+              "description": "large struct passed by value"
+            },
+            "empty-body": {
+              "type": "string",
+              "enum": [
+                "off",
+                "error",
+                "warning",
+                "info",
+                "hint"
+              ],
+              "default": "warning",
+              "description": "`;` right after if/while makes the body empty"
+            }
+          },
+          "additionalProperties": false,
+          "markdownDescription": "Severity per lint rule (`off`, `error`, `warning`, `info`, `hint`). Silence one place with a `// uc-ignore <rule>` comment on the line above, or a whole file with `// uc-ignore-file <rule>`."
+        },
+        "unrealscript.diagnostics.lintStockPackages": {
+          "type": "boolean",
+          "default": false,
+          "description": "Also run lint rules on stock UDK packages (Core, Engine, UTGame, ...)."
+        },
+        "unrealscript.defines": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Macros your build defines on the command line (e.g. `debug` for `make -debug`, `FINAL_RELEASE`). Code in `` `if `` branches that are false for these is shown faded and not checked."
+        },
+        "unrealscript.build.command": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Compiler to run for the **UnrealScript: make** task, e.g. `\"C:\\\\UDK\\\\Binaries\\\\Win64\\\\UDK.com\"`. Empty: `Binaries/Win64/UDK.com` found above the workspace folder."
+        },
+        "unrealscript.mcp.enabled": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Offer the UnrealScript MCP server (`uc-mcp`) to VS Code chat and agent mode: lookups, references, callers, diagnostics, replication and crash triage over the same index."
+        },
+        "unrealscript.mcp.path": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Path to `uc-mcp` (`uc-mcp.exe`). Empty: the one bundled with the extension, then `uc-mcp` on PATH."
+        },
+        "unrealscript.mcp.conventions": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "A text or Markdown file with your project's code rules (which packages new code goes into, which files may change). The MCP server offers it to agents as `uc://conventions`. Empty: a few general UnrealScript rules."
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "unrealscript.restartServer",
+        "title": "UnrealScript: Restart language server"
+      },
+      {
+        "command": "unrealscript.overrideFunction",
+        "title": "UnrealScript: Override function..."
+      },
+      {
+        "command": "unrealscript.showReplication",
+        "title": "UnrealScript: Show replication of this class"
+      },
+      {
+        "command": "unrealscript.showAttackSurface",
+        "title": "UnrealScript: Show attack surface (server functions)"
+      },
+      {
+        "command": "unrealscript.crashReport",
+        "title": "UnrealScript: Open crash report (.dmp / .log)...",
+        "icon": "$(debug-alt)"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "unrealscript.overrideFunction",
+          "when": "editorLangId == unrealscript",
+          "group": "1_modification"
+        },
+        {
+          "command": "unrealscript.showReplication",
+          "when": "editorLangId == unrealscript",
+          "group": "1_modification"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "unrealscript.showReplication",
+          "when": "editorLangId == unrealscript"
+        },
+        {
+          "command": "unrealscript.overrideFunction",
+          "when": "editorLangId == unrealscript"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "unrealscript.crashReport",
+          "when": "resourceExtname == .log",
+          "group": "navigation"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "unrealscript.crashReport",
+          "when": "resourceExtname == .dmp || resourceExtname == .log",
+          "group": "navigation"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "unrealscript",
+        "required": [
+          "args"
+        ],
+        "properties": {
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Arguments for UDK.com, e.g. [\"make\", \"-unattended\"]"
+          }
+        }
+      }
+    ],
+    "problemMatchers": [
+      {
+        "name": "ucc",
+        "owner": "unrealscript",
+        "source": "ucc",
+        "fileLocation": "absolute",
+        "pattern": {
+          "regexp": "^\\s*(.*\\.uc)\\((\\d+)\\)\\s*:\\s*(Error|Warning),\\s*(.*)$",
+          "file": 1,
+          "line": 2,
+          "severity": 3,
+          "message": 4
+        }
+      }
+    ],
+    "snippets": [
+      {
+        "language": "unrealscript",
+        "path": "./snippets/unrealscript.json"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "unrealscript.crashDump",
+        "displayName": "UnrealScript crash report",
+        "selector": [
+          {
+            "filenamePattern": "*.dmp"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "unrealscript.mcp",
+        "label": "UnrealScript"
+      }
+    ]
+  },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
+  "scripts": {
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@vscode/vsce": "^4.1.1"
+  }
+}

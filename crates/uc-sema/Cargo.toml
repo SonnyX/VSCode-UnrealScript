@@ -1,0 +1,17 @@
+[package]
+name = "uc-sema"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "UnrealScript semantic model: class index, inheritance, name/Super/state resolution"
+
+[dependencies]
+uc-syntax = { path = "../uc-syntax" }
+
+[[bin]]
+name = "uc-sema-check"
+path = "src/bin/sema_check.rs"
+
+[[bin]]
+name = "uc-lint-docs"
+path = "src/bin/lint_docs.rs"

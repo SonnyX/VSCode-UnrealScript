@@ -1,0 +1,314 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "UnrealScript",
+  "scopeName": "source.unrealscript",
+  "patterns": [
+    {
+      "include": "#code"
+    }
+  ],
+  "repository": {
+    "code": {
+      "patterns": [
+        {
+          "include": "#comments"
+        },
+        {
+          "include": "#preprocessor"
+        },
+        {
+          "include": "#strings"
+        },
+        {
+          "include": "#object-literal"
+        },
+        {
+          "include": "#names"
+        },
+        {
+          "include": "#numbers"
+        },
+        {
+          "include": "#class-decl"
+        },
+        {
+          "include": "#function-decl"
+        },
+        {
+          "include": "#state-decl"
+        },
+        {
+          "include": "#type-decl"
+        },
+        {
+          "include": "#keywords"
+        },
+        {
+          "include": "#operators"
+        },
+        {
+          "include": "#calls"
+        }
+      ]
+    },
+    "comments": {
+      "patterns": [
+        {
+          "include": "#block-comment"
+        },
+        {
+          "name": "comment.line.triple-slash.documentation.unrealscript",
+          "match": "///.*$"
+        },
+        {
+          "name": "comment.line.double-slash.unrealscript",
+          "match": "//.*$"
+        }
+      ]
+    },
+    "block-comment": {
+      "patterns": [
+        {
+          "name": "comment.block.documentation.unrealscript",
+          "begin": "/\\*\\*(?!/)",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "include": "#block-comment"
+            },
+            {
+              "name": "storage.type.class.doc.unrealscript",
+              "match": "@\\w+"
+            }
+          ]
+        },
+        {
+          "name": "comment.block.unrealscript",
+          "begin": "/\\*",
+          "end": "\\*/",
+          "patterns": [
+            {
+              "include": "#block-comment"
+            }
+          ]
+        }
+      ]
+    },
+    "preprocessor": {
+      "patterns": [
+        {
+          "match": "(`)(if|else|endif|define|undefine|include|isdefined|notdefined)\\b(.*?)(?=$|//)",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.directive.unrealscript"
+            },
+            "2": {
+              "name": "keyword.control.directive.unrealscript"
+            },
+            "3": {
+              "name": "meta.preprocessor.unrealscript"
+            }
+          }
+        },
+        {
+          "name": "entity.name.function.preprocessor.unrealscript",
+          "match": "`\\{?\\w+\\}?"
+        }
+      ]
+    },
+    "strings": {
+      "name": "string.quoted.double.unrealscript",
+      "begin": "\"",
+      "end": "\"|$",
+      "patterns": [
+        {
+          "name": "constant.character.escape.unrealscript",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "object-literal": {
+      "match": "(?i)\\b(class)\\s*(')([\\w.]*)(')|\\b([A-Za-z_]\\w*)(')([\\w.:]+)(')",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.unrealscript"
+        },
+        "2": {
+          "name": "punctuation.definition.string.begin.unrealscript"
+        },
+        "3": {
+          "name": "entity.name.type.class.unrealscript"
+        },
+        "4": {
+          "name": "punctuation.definition.string.end.unrealscript"
+        },
+        "5": {
+          "name": "entity.name.type.class.unrealscript"
+        },
+        "6": {
+          "name": "punctuation.definition.string.begin.unrealscript"
+        },
+        "7": {
+          "name": "string.quoted.single.object.unrealscript"
+        },
+        "8": {
+          "name": "punctuation.definition.string.end.unrealscript"
+        }
+      }
+    },
+    "names": {
+      "name": "string.quoted.single.name.unrealscript",
+      "match": "'[^'\\n]*'"
+    },
+    "numbers": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.unrealscript",
+          "match": "\\b0[xX][0-9A-Fa-f]+\\b"
+        },
+        {
+          "name": "constant.numeric.float.unrealscript",
+          "match": "(?<![\\w.])(\\d+\\.\\d*|\\.\\d+|\\d+)([eE][+-]?\\d+)?[fF]?\\b"
+        }
+      ]
+    },
+    "class-decl": {
+      "match": "(?i)^\\s*(class|interface)\\s+(\\w+)(?:\\s+(extends)\\s+([\\w.]+))?(?:\\s+(within)\\s+(\\w+))?",
+      "captures": {
+        "1": {
+          "name": "storage.type.class.unrealscript"
+        },
+        "2": {
+          "name": "entity.name.type.class.unrealscript"
+        },
+        "3": {
+          "name": "storage.modifier.extends.unrealscript"
+        },
+        "4": {
+          "name": "entity.other.inherited-class.unrealscript"
+        },
+        "5": {
+          "name": "storage.modifier.within.unrealscript"
+        },
+        "6": {
+          "name": "entity.name.type.class.unrealscript"
+        }
+      }
+    },
+    "function-decl": {
+      "match": "(?i)\\b(function|event|delegate|operator|preoperator|postoperator)\\b((?:\\s+\\w+(?:\\s*<[^>]*>)?)*?)\\s+(\\w+|[^\\w\\s(]+)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "storage.type.function.unrealscript"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#keywords"
+            },
+            {
+              "name": "entity.name.type.unrealscript",
+              "match": "\\w+"
+            }
+          ]
+        },
+        "3": {
+          "name": "entity.name.function.unrealscript"
+        }
+      }
+    },
+    "state-decl": {
+      "match": "(?i)\\b(state)\\b(?:\\s*\\(\\s*\\))?\\s+(\\w+)(?:\\s+(extends)\\s+(\\w+))?",
+      "captures": {
+        "1": {
+          "name": "storage.type.state.unrealscript"
+        },
+        "2": {
+          "name": "entity.name.namespace.state.unrealscript"
+        },
+        "3": {
+          "name": "storage.modifier.extends.unrealscript"
+        },
+        "4": {
+          "name": "entity.name.namespace.state.unrealscript"
+        }
+      }
+    },
+    "type-decl": {
+      "match": "(?i)\\b(struct|enum)\\b((?:\\s+\\w+)*?)\\s+(\\w+)(?:\\s+(extends)\\s+(\\w+))?\\s*(?=\\{|$)",
+      "captures": {
+        "1": {
+          "name": "storage.type.unrealscript"
+        },
+        "2": {
+          "patterns": [
+            {
+              "include": "#keywords"
+            }
+          ]
+        },
+        "3": {
+          "name": "entity.name.type.unrealscript"
+        },
+        "4": {
+          "name": "storage.modifier.extends.unrealscript"
+        },
+        "5": {
+          "name": "entity.other.inherited-class.unrealscript"
+        }
+      }
+    },
+    "keywords": {
+      "patterns": [
+        {
+          "name": "keyword.control.unrealscript",
+          "match": "(?i)\\b(if|else|for|foreach|while|do|until|switch|case|default|break|continue|return|goto|stop|assert)\\b"
+        },
+        {
+          "name": "storage.type.unrealscript",
+          "match": "(?i)\\b(class|interface|extends|within|var|local|function|event|delegate|operator|preoperator|postoperator|state|struct|enum|const|replication|defaultproperties|structdefaultproperties|cpptext|structcpptext|ignores|begin|object|end)\\b"
+        },
+        {
+          "name": "storage.modifier.unrealscript",
+          "match": "(?i)\\b(simulated|reliable|unreliable|server|client|static|final|native|private|protected|public|latent|iterator|singular|exec|config|globalconfig|localized|transient|repnotify|editconst|editinline|export|noexport|deprecated|noclear|edithide|editfixedsize|editoronly|notforconsole|duplicatetransient|noimport|databinding|nontransactional|archetype|instanced|interp|input|optional|out|coerce|skip|init|abstract|placeable|notplaceable|dependson|implements|perobjectconfig|hidecategories|showcategories|collapsecategories|dontcollapsecategories|hidedropdown|editinlinenew|noteditinlinenew|nativereplication|auto|immutable|immutablewhencooked|atomic|atomicwhencooked|strictconfig|k2call|k2pure|k2override|privatewrite|protectedwrite|crosslevelpassive|crosslevelactive|dllbind|dllimport|inherits|forcescriptorder|classgroup|automated|unrealscriptonly|editortextbox|edittextbox)\\b"
+        },
+        {
+          "name": "support.type.primitive.unrealscript",
+          "match": "(?i)\\b(byte|int|bool|float|string|name|array|map|pointer|vector|rotator|plane|coords|color|linearcolor|box|quat|matrix|vector2d|vector4|intpoint|guid|object|actor|class|delegate)\\b"
+        },
+        {
+          "name": "constant.language.unrealscript",
+          "match": "(?i)\\b(self|super|global|none|true|false|new|default|static|const|outer|arraycount|enumcount|sizeof|nameof|vect|rot|vect2d)\\b"
+        },
+        {
+          "name": "keyword.operator.word.unrealscript",
+          "match": "(?i)\\b(dot|cross|clockwisefrom)\\b"
+        },
+        {
+          "name": "constant.other.enum.unrealscript",
+          "match": "\\b[A-Z][A-Z0-9]*_[A-Za-z0-9_]+\\b"
+        }
+      ]
+    },
+    "operators": {
+      "patterns": [
+        {
+          "name": "keyword.operator.string.unrealscript",
+          "match": "\\$=?|@=?"
+        },
+        {
+          "name": "keyword.operator.unrealscript",
+          "match": "==|!=|~=|<=|>=|&&|\\|\\||\\^\\^|\\+\\+|--|[-+*/%]=?|=|<<|>>>?|[!<>&|^~?:]"
+        }
+      ]
+    },
+    "calls": {
+      "match": "\\b([A-Za-z_]\\w*)\\s*(?=\\()",
+      "captures": {
+        "1": {
+          "name": "entity.name.function.call.unrealscript"
+        }
+      }
+    }
+  }
+}

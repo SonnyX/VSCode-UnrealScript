@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>UnrealScript</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#26314a"/>
+      <stop offset="1" stop-color="#11151f"/>
+    </linearGradient>
+    <linearGradient id="u" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7fd3ff"/>
+      <stop offset="1" stop-color="#3b8cff"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="44" fill="url(#bg)"/>
+  <rect x="6" y="6" width="244" height="244" rx="39" fill="none" stroke="#3b4a6b" stroke-width="2"/>
+  <!-- braces -->
+  <path d="M62 58 C44 58 42 66 42 82 L42 110 C42 120 37 126 28 128 C37 130 42 136 42 146 L42 174 C42 190 44 198 62 198"
+        fill="none" stroke="#c9d4ea" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M194 58 C212 58 214 66 214 82 L214 110 C214 120 219 126 228 128 C219 130 214 136 214 146 L214 174 C214 190 212 198 194 198"
+        fill="none" stroke="#c9d4ea" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- U -->
+  <path d="M84 70 L84 136 C84 164 102 182 128 182 C154 182 172 164 172 136 L172 70"
+        fill="none" stroke="url(#u)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
