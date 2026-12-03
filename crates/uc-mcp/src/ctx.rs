@@ -53,21 +53,22 @@ impl Ctx {
             return;
         }
         self.last_scan = Instant::now();
-        let mut seen = vec![];
+        let mut seen = std::collections::HashSet::new();
         for r in self.roots.clone() {
             for f in uc_sema::find_uc_files(&r) {
                 let m = std::fs::metadata(&f).and_then(|m| m.modified()).ok();
                 if m.is_some() && self.mtimes.get(&f) != m.as_ref() {
-                    if let Ok(t) = std::fs::read_to_string(&f) {
-                        self.ws.set_text(&f, Arc::from(t));
+                    // decode like the initial index does: files may be UTF-16 or Latin-1
+                    if let Ok(bytes) = std::fs::read(&f) {
+                        self.ws.set_text(&f, Arc::from(uc_syntax::decode(&bytes)));
                         self.mtimes.insert(f.clone(), m.unwrap());
                     }
                 }
-                seen.push(f);
+                seen.insert(f);
             }
         }
         // deleted files: empty them so they stop declaring anything
-        let gone: Vec<PathBuf> = self.mtimes.keys().filter(|p| !seen.contains(p)).cloned().collect();
+        let gone: Vec<PathBuf> = self.mtimes.keys().filter(|p| !seen.contains(*p)).cloned().collect();
         for g in gone {
             self.ws.set_text(&g, Arc::from(""));
             self.mtimes.remove(&g);
@@ -221,6 +222,26 @@ impl Ctx {
             if let Some((f, i)) = self.ws.find_enum(&cl, &ml) {
                 return Ok((Sym::Enum(f, i), f, self.ws.enum_sym(f, i).name_span));
             }
+            // Class.Struct.Field
+            if let Some((sn, fname)) = m.split_once('.') {
+                if let Some((sf, si)) = self.ws.find_struct(&cl, &sn.to_ascii_lowercase()) {
+                    if let Some((ff, fi, k)) = self.ws.find_field(sf, si, &fname.to_ascii_lowercase()) {
+                        let span = self.ws.struct_sym(ff, fi).fields[k].name_span;
+                        return Ok((Sym::Field(ff, fi, k as u32), ff, span));
+                    }
+                    return Err(format!("struct {} has no field {}", self.ws.struct_sym(sf, si).name, fname));
+                }
+            }
+            // an enum value declared in the class chain
+            for f in self.ws.chain(&cl) {
+                if let Some(cc) = self.ws.class_of(f) {
+                    for (ei, e) in cc.enums.iter().enumerate() {
+                        if let Some(k) = e.values.iter().position(|v| v.0.eq_ignore_ascii_case(m)) {
+                            return Ok((Sym::EnumValue(f, ei as u32, k as u32), f, e.values[k].1));
+                        }
+                    }
+                }
+            }
             // a function that only exists inside states
             for f in self.ws.chain(&cl) {
                 if let Some(cc) = self.ws.class_of(f) {
@@ -258,6 +279,9 @@ pub fn page(text: &str, args: &Value) -> String {
     let lines: Vec<&str> = text.lines().collect();
     if cursor == 0 && text.len() <= limit {
         return text.to_string();
+    }
+    if cursor >= lines.len() && cursor > 0 {
+        return format!("nothing at cursor={}: the answer has {} lines\n", cursor, lines.len());
     }
     let mut out = String::new();
     let mut i = cursor.min(lines.len());

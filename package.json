@@ -2,7 +2,7 @@
   "name": "unrealscript",
   "displayName": "UnrealScript Language Server",
   "description": "UnrealScript (UE3/UDK) language support: fast workspace index, diagnostics from more than 100 lint and compiler checks, navigation, completion, refactorings, crash triage, and a built-in MCP server that gives chat agents the same code understanding.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "RvdW",
   "license": "MIT",
   "icon": "images/icon.png",

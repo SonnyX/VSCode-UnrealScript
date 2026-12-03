@@ -45,11 +45,11 @@ pub fn list() -> Vec<Value> {
     let _ = PAGING;
     vec![
         // ------------------------------------------------------------ find and navigate
-        tool("find_symbol", "Find classes, functions, variables, states, structs, enums and consts by name. Pattern: a name, part of one, or a glob with *. Use it instead of grep to learn where something is declared.",
-            json!({"pattern":{"type":"string"},"kind":{"type":"string","enum":["class","function","var","state","struct","enum","const"]},"package":{"type":"string"}}), &["pattern"]),
-        tool("definition", "The declaration of a symbol with its doc comment, specifiers and signature, and the source of a function body (body: true).",
+        tool("find_symbol", "Find classes, functions, variables, states, structs, enums, consts and `define macros by name. Pattern: a name, part of one, or a glob with *. Use it instead of grep to learn where something is declared.",
+            json!({"pattern":{"type":"string"},"kind":{"type":"string","enum":["class","function","var","state","struct","enum","const","macro"]},"package":{"type":"string"}}), &["pattern"]),
+        tool("definition", "The declaration of a symbol with its doc comment, specifiers and signature, and the source of a function body (body: true). Also Class.Struct.Field, Class.EnumValue and `Macro.",
             json!({"symbol":sym,"body":{"type":"boolean","description":"include the function or state body"}}), &["symbol"]),
-        tool("references", "Every use of a symbol, resolved through the class chain, states, super, casts and name literals (SetTimer('X'), GotoState('Y')), grouped by file with the line text. Not a text search: only uses of this declaration.",
+        tool("references", "Every use of a symbol, resolved through the class chain, states, super, casts and name literals (SetTimer('X'), GotoState('Y')), grouped by file with the line text. Not a text search: only uses of this declaration. `Macro lists the uses of a `define.",
             json!({"symbol":sym,"summary":{"type":"boolean","description":"counts per file only"}}), &["symbol"]),
         tool("callers", "Who calls a function, as a tree up to depth 3. Calls through a base declaration that can dispatch here (virtual) are marked.",
             json!({"symbol":sym,"depth":{"type":"integer","description":"1 to 3 (default 1)"}}), &["symbol"]),
@@ -218,6 +218,17 @@ fn find_symbol(cx: &Ctx, a: &Value) -> Result<String, String> {
             }
         }
     }
+    if want("macro") {
+        for d in cx.ws.all_macros() {
+            if pkg.is_some_and(|p| !cx.ws.file(d.file).package.eq_ignore_ascii_case(p)) {
+                continue;
+            }
+            let (ok, exact) = m(&d.name);
+            if ok {
+                hits.push((exact, format!("{:<9} `{}{}  {}", "macro", d.name, d.params.clone().unwrap_or_default(), cx.loc(d.file, d.name_span.start))));
+            }
+        }
+    }
     // member names match on their own name too (MyPawn.Health for "health")
     hits.sort_by(|x, y| y.0.cmp(&x.0));
     if hits.is_empty() {
@@ -237,7 +248,26 @@ fn doc_of(cx: &Ctx, f: FileId, d: Option<Span>) -> String {
 
 fn definition(cx: &Ctx, a: &Value) -> Result<String, String> {
     let spec = req(a, "symbol")?;
-    let (sym, f, sp) = cx.resolve(spec)?;
+    let (sym, f, sp) = match cx.resolve(spec.trim_start_matches('`')) {
+        Ok(r) if !spec.starts_with('`') => r,
+        Ok(_) | Err(_) => {
+            // `Name: a preprocessor macro
+            let name = spec.trim().trim_start_matches('`').trim_matches(|c| c == '{' || c == '}');
+            let defs: Vec<_> = cx.ws.all_macros().into_iter().filter(|d| d.name.eq_ignore_ascii_case(name)).collect();
+            if defs.is_empty() {
+                return match cx.resolve(spec.trim_start_matches('`')) {
+                    Ok(_) => Err(format!("no macro `{}", name)),
+                    Err(e) => Err(e),
+                };
+            }
+            let mut out = String::new();
+            for d in defs {
+                let _ = writeln!(out, "{}  (macro `{})", cx.loc(d.file, d.name_span.start), d.name);
+                let _ = writeln!(out, "{}", cx.src(d.file, d.span).trim_end());
+            }
+            return Ok(out);
+        }
+    };
     let c = cx.ws.class_of(f).unwrap();
     let mut out = format!("{}  ({} in {})\n", cx.loc(f, sp.start), cx.ws.sym_name(&sym), c.name);
     let (doc, decl, body) = match &sym {
@@ -301,7 +331,21 @@ fn is_call(cx: &Ctx, f: FileId, sp: Span) -> bool {
 }
 
 fn references(cx: &Ctx, a: &Value) -> Result<String, String> {
-    let (sym, _, _) = cx.resolve(req(a, "symbol")?)?;
+    let spec = req(a, "symbol")?;
+    let sym = match cx.resolve(spec.trim_start_matches('`')) {
+        Ok((sym, _, _)) if !spec.starts_with('`') => sym,
+        r => {
+            let name = spec.trim().trim_start_matches('`').trim_matches(|c| c == '{' || c == '}');
+            let defs: Vec<_> = cx.ws.all_macros().into_iter().filter(|d| d.name.eq_ignore_ascii_case(name)).collect();
+            if defs.is_empty() {
+                return match r {
+                    Ok(_) => Err(format!("no macro `{}", name)),
+                    Err(e) => Err(e),
+                };
+            }
+            return Ok(macro_references(cx, &defs, b(a, "summary")));
+        }
+    };
     let refs = cx.ws.references(&sym);
     let refs: Vec<_> = refs.into_iter().filter(|r| !r.2).collect();
     if refs.is_empty() {
@@ -330,6 +374,35 @@ fn references(cx: &Ctx, a: &Value) -> Result<String, String> {
         }
     }
     Ok(out)
+}
+
+/// uses of `define macros, per definition
+fn macro_references(cx: &Ctx, defs: &[uc_sema::macros::MacroDef], summary: bool) -> String {
+    let mut out = String::new();
+    for d in defs {
+        let uses = cx.ws.macro_uses(d);
+        let mut by: BTreeMap<String, Vec<(FileId, Span)>> = BTreeMap::new();
+        for (f, sp) in &uses {
+            by.entry(cx.rel(*f)).or_default().push((*f, *sp));
+        }
+        let _ = writeln!(out, "`{} ({}): {} uses in {} files", d.name, cx.loc(d.file, d.name_span.start), uses.len(), by.len());
+        for (p, v) in &by {
+            if summary {
+                let _ = writeln!(out, "{:>4}  {}", v.len(), p);
+                continue;
+            }
+            let _ = writeln!(out, "{}", p);
+            let mut lines_seen = HashSet::new();
+            for (f, sp) in v {
+                if !lines_seen.insert(cx.line(*f, sp.start)) {
+                    continue;
+                }
+                let fun = cx.enclosing_func(*f, sp.start).map(|i| format!("  [{}]", cx.func_name(*f, i))).unwrap_or_default();
+                let _ = writeln!(out, "  {:>5}: {}{}", cx.line(*f, sp.start), cx.line_text(*f, sp.start), fun);
+            }
+        }
+    }
+    out
 }
 
 /// direct callers of one function: (file, call offset, calling function, through a base declaration)
@@ -520,7 +593,15 @@ fn search_code(cx: &Ctx, a: &Value) -> Result<String, String> {
     let max = n(a, "max", 200) as usize;
     let mut out = String::new();
     let mut hits = 0;
-    for f in cx.files_of_package(pkg) {
+    // every source file, .uci includes too (macro definitions live there)
+    let files: Vec<FileId> = (0..cx.ws.files.len() as u32)
+        .map(FileId)
+        .filter(|f| !cx.ws.is_excluded(*f))
+        .filter(|f| pkg.map(|p| cx.ws.file(*f).package.eq_ignore_ascii_case(p)).unwrap_or(true))
+        .collect();
+    let mut files = files;
+    files.sort_by_cached_key(|f| cx.rel(*f).to_ascii_lowercase());
+    for f in files {
         let t = cx.ws.file(f).text.clone();
         let mut off = 0u32;
         for l in t.split('\n') {

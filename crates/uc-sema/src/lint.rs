@@ -4192,11 +4192,26 @@ impl<'w> Linter<'w> {
                 let starts = callee_name(callee)
                     .map(|c| c.is("settimer"))
                     .unwrap_or(false);
-                if starts
-                    && f.params
+                let required = |f: &FuncSym| {
+                    f.params
                         .iter()
                         .any(|p| !p.specs.iter().any(|s| s == "optional"))
-                {
+                };
+                // found only in subclasses: the timer may run any of them, so report only when
+                // every one of them needs arguments
+                let ln = n.to_ascii_lowercase();
+                let in_chain = self.ws.chain(&tc).iter().any(|&f| {
+                    self.ws
+                        .class_of(f)
+                        .is_some_and(|c| c.funcs.iter().any(|x| x.lname == ln))
+                });
+                let all_required = in_chain
+                    || self.ws.descendants(&tc).iter().all(|&f| {
+                        self.ws.class_of(f).is_none_or(|c| {
+                            c.funcs.iter().filter(|x| x.lname == ln).all(|x| required(x))
+                        })
+                    });
+                if starts && required(f) && all_required {
                     self.push(sp, "timer-params", format!("{} takes parameters; the timer calls it with zero/None for all of them", f.name));
                 }
             }

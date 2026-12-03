@@ -191,6 +191,32 @@ impl<'c> Server<'c> {
         }))
     }
 
+    /// the macro under the cursor: a `` `Name`` use, or the name in a `` `define``
+    pub(super) fn macro_at(&self, f: FileId, off: u32) -> Option<macros::MacroDef> {
+        let t = self.text(f);
+        if let Some(d) = macros::scan_defines(&t, f)
+            .into_iter()
+            .find(|d| d.name_span.start <= off && off <= d.name_span.end)
+        {
+            return Some(d);
+        }
+        let (_, name) = macros::macro_ref_at(&t, off)?;
+        self.ws.find_macro(f, &name)
+    }
+
+    /// every use of the macro under the cursor (and its `` `define`` when asked)
+    pub(super) fn macro_references(&self, f: FileId, off: u32, decl: bool) -> Option<Value> {
+        let d = self.macro_at(f, off)?;
+        let mut locs = vec![];
+        if decl {
+            locs.push(self.location(d.file, d.name_span));
+        }
+        for (uf, sp) in self.ws.macro_uses(&d) {
+            locs.push(self.location(uf, sp));
+        }
+        Some(json!(locs))
+    }
+
     /// go to the `` `define`` of a macro, or the file of an `` `include``
     pub(super) fn macro_definition(&self, f: FileId, off: u32) -> Option<Value> {
         let t = self.text(f);

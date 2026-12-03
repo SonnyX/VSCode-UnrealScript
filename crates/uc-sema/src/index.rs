@@ -641,6 +641,19 @@ pub fn ident_set(src: &str) -> Vec<Box<str>> {
                 .into_boxed_str()
         })
         .collect();
+    // `define bodies are trivia to the lexer, but their names have occurrences too
+    if src.contains("define") {
+        for d in crate::macros::scan_defines(src, FileId(0)) {
+            let body = crate::macros::define_body_text(src, &d).0;
+            let blx = uc_syntax::lexer::lex(&body);
+            v.extend(
+                blx.tokens
+                    .iter()
+                    .filter(|t| t.kind == uc_syntax::lexer::Tk::Ident)
+                    .map(|t| body[t.start as usize..t.end as usize].to_ascii_lowercase().into_boxed_str()),
+            );
+        }
+    }
     // class'Foo' literals and Name tokens can also reference symbols
     for t in lx
         .tokens

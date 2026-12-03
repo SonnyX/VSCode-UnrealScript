@@ -331,11 +331,16 @@ impl Workspace {
         }
         self.dirty = false;
         let mut t = Tables::default();
-        // prefer classes outside "X-" (excluded/backup) folders when names collide
+        // prefer classes outside "X-" (excluded/backup) folders when names collide; the path
+        // breaks ties so the result does not depend on the order files were indexed in
         let mut order: Vec<FileId> = (0..self.files.len() as u32).map(FileId).collect();
-        order.sort_by_key(|id| {
+        order.sort_by_cached_key(|id| {
             let fd = &self.files[id.0 as usize];
-            (excluded_path(&fd.path), self.rank_of(&fd.package))
+            (
+                excluded_path(&fd.path),
+                self.rank_of(&fd.package),
+                fd.path.to_string_lossy().to_ascii_lowercase(),
+            )
         });
         for id in order {
             let path = &self.files[id.0 as usize].path;
@@ -408,6 +413,7 @@ impl Workspace {
         for v in t.children.values_mut() {
             v.sort();
             v.dedup();
+            v.sort_by_cached_key(|id| self.files[id.0 as usize].path.to_string_lossy().to_ascii_lowercase());
         }
         self.tables = t;
     }

@@ -96,6 +96,14 @@ pub struct Walker<'w, 'f> {
     probe: Option<u32>,
     probed: Option<Probe>,
     probe_recv: Option<Ty>,
+    /// texts being walked instead of the file: macro bodies and macro arguments (innermost last)
+    macro_src: Vec<String>,
+    /// > 0 while typing a macro body: its spans are not in the file, so nothing is emitted
+    quiet: u32,
+    /// offset of the macro argument being walked in the file (added to emitted spans)
+    shift: u32,
+    /// expanded macro bodies by lower-case use text (None: unknown or built-in)
+    macro_cache: std::collections::HashMap<String, Option<String>>,
 }
 
 const ARRAY_FUNCS: &[(&str, &'static str)] = &[
@@ -149,8 +157,13 @@ impl Workspace {
             probe,
             probed: None,
             probe_recv: None,
+            macro_src: vec![],
+            quiet: 0,
+            shift: 0,
+            macro_cache: Default::default(),
         };
         w.file(file);
+        w.defines();
         w.probed
     }
 
@@ -242,6 +255,15 @@ impl Workspace {
         })
     }
 
+    /// Where go to definition lands: [`Self::sym_location`], or the enum for the `<PREFIX>_MAX`
+    /// value the compiler adds (it has no declaration of its own)
+    pub fn definition_location(&self, s: &Sym) -> Option<(FileId, Span)> {
+        self.sym_location(s).or_else(|| match s {
+            Sym::EnumValue(f, e, _) => Some((*f, self.class_of(*f)?.enums.get(*e as usize)?.name_span)),
+            _ => None,
+        })
+    }
+
     pub fn sym_name(&self, s: &Sym) -> String {
         match self.sym_location(s) {
             Some((f, sp)) => self
@@ -260,7 +282,19 @@ impl Workspace {
 
 impl<'w, 'f> Walker<'w, 'f> {
     fn emit(&mut self, span: Span, sym: Option<Sym>, role: Role, ty: Option<Ty>) {
-        if span.end >= self.range.start && span.start <= self.range.end {
+        if self.quiet > 0 {
+            return;
+        }
+        if self.shift > 0 || !self.macro_src.is_empty() {
+            // inside a macro argument: report only what resolves, since an argument need not be
+            // an expression (`` `Declare(int, Foo)``)
+            if sym.is_none() {
+                return;
+            }
+        }
+        let span = Span::new(span.start + self.shift, span.end + self.shift);
+        if span.end >= self.range.start && span.start <= self.range.end
+        {
             (self.out)(Occ {
                 span,
                 sym,
@@ -1224,8 +1258,106 @@ impl<'w, 'f> Walker<'w, 'f> {
                 self.expr(expr, sc);
                 Some(Ty::Class(Some(l)))
             }
-            Expr::Macro(_) | Expr::Error(_) => None,
+            Expr::Macro(sp) => self.macro_type(*sp, sc),
+            Expr::Error(_) => None,
         }
+    }
+
+    /// Names inside the `` `define``s of this file: each body is parsed and walked where it is
+    /// written, in the scope of the file's class (none for a .uci). Only resolved names are
+    /// reported: a body need not be an expression, and its parameters are placeholders.
+    fn defines(&mut self) {
+        if !self.src.contains("define") {
+            return;
+        }
+        for d in crate::macros::scan_defines(self.src, self.fid) {
+            if !self.touches(d.span) {
+                continue;
+            }
+            let (body, off) = crate::macros::define_body_text(self.src, &d);
+            if body.trim().is_empty() {
+                continue;
+            }
+            let mut p = uc_syntax::parser::Parser::new(&body);
+            let Ok(e) = p.parse_expr() else { continue };
+            let probe = self.probe.take();
+            self.shift = off;
+            self.macro_src.push(body);
+            let mut sc = Scope::default();
+            self.expr(&e, &mut sc);
+            self.macro_src.pop();
+            self.shift = 0;
+            self.probe = probe;
+        }
+    }
+
+    /// Type of a macro used as an expression (`` `Eng.Core.Bind()``): its body, with arguments
+    /// substituted, parsed and typed in the current scope. Occurrences inside the body are not
+    /// reported.
+    fn macro_type(&mut self, sp: Span, sc: &mut Scope) -> Option<Ty> {
+        if self.macro_src.len() >= 8 {
+            return None;
+        }
+        let src = self
+            .macro_src
+            .last()
+            .map(|s| s.as_str())
+            .unwrap_or(self.src);
+        let text = src.get(sp.start as usize..sp.end as usize)?.to_string();
+        // the arguments are code in the file: walk each in place so its names have occurrences
+        // (references, go to definition, hover)
+        if let Some((_, args)) = crate::macros::split_use_at(&text) {
+            for (a, b) in args {
+                let arg = text[a..b].to_string();
+                if arg.is_empty() {
+                    continue;
+                }
+                let mut p = uc_syntax::parser::Parser::new(&arg);
+                let Ok(e) = p.parse_expr() else { continue };
+                let off = sp.start + a as u32;
+                let (probe, last, shift) = (self.probe, self.last_sym.take(), self.shift);
+                self.probe = probe
+                    .filter(|&x| x >= off && x <= off + arg.len() as u32)
+                    .map(|x| x - off);
+                self.shift = shift + off;
+                self.macro_src.push(arg);
+                self.expr(&e, sc);
+                self.macro_src.pop();
+                self.shift = shift;
+                self.probe = probe;
+                self.last_sym = last;
+            }
+        }
+        let key = text.to_ascii_lowercase();
+        let body = match self.macro_cache.get(&key) {
+            Some(b) => b.clone(),
+            None => {
+                let b = crate::macros::split_use(&text).and_then(|(name, args)| {
+                    let lname = name.to_ascii_lowercase();
+                    if crate::macros::BUILTIN_MACROS.contains(&lname.as_str()) {
+                        return None;
+                    }
+                    let d = self.ws.find_macro(self.fid, &lname)?;
+                    Some(d.expand(&args))
+                });
+                self.macro_cache.insert(key, b.clone());
+                b
+            }
+        }?;
+        if body.trim().is_empty() {
+            return None;
+        }
+        let mut p = uc_syntax::parser::Parser::new(&body);
+        let e = p.parse_expr().ok()?;
+        let (probe, last) = (self.probe.take(), self.last_sym.take());
+        self.macro_src.push(body);
+        self.quiet += 1;
+        let t = self.expr(&e, sc);
+        self.quiet -= 1;
+        self.macro_src.pop();
+        self.probe = probe;
+        self.last_sym = last;
+        t
     }
 
     /// `obj.name`

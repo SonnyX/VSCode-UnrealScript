@@ -987,3 +987,31 @@ fn engine_semantics() {
     let d = diags("class T extends Actor; var int S[4]; function int F() { return S[4]; }");
     assert!(d.iter().any(|x| x.0 == "index-range" && x.1.contains("S[3]")), "{:?}", d);
 }
+
+#[test]
+fn timer_params_in_subclasses() {
+    // the timer target's static type lacks the function: every subclass version must need
+    // arguments before the timer is reported, whatever order the files were indexed in
+    let caller = "class T extends Actor;\nfunction Go() { Owner.SetTimer(0.4,, 'Swap'); }\n";
+    let needs = "class B extends Actor;\nfunction Swap(int Team) { }\n";
+    let opt = "class C extends Actor;\nfunction Swap(optional int Team) { }\n";
+    let get = |files: &[(&str, &str)]| -> bool {
+        let w = ws(files);
+        let f = w.file_id(std::path::Path::new("/src/Test/Classes/T.uc")).unwrap();
+        w.diagnostics(f).iter().any(|d| d.code == "timer-params")
+    };
+    assert!(!get(&[("T", caller), ("B", needs), ("C", opt)]));
+    assert!(!get(&[("C", opt), ("B", needs), ("T", caller)]));
+    assert!(get(&[("T", caller), ("B", needs)]));
+}
+
+#[test]
+fn wrong_literal_argument_reported_once() {
+    let w = ws(&[(
+        "T",
+        "class T extends Actor;\nstruct Sock { var int H; };\nfunction Use(Sock S) { }\nfunction F() { Use(1); }\n",
+    )]);
+    let f = w.file_id(std::path::Path::new("/src/Test/Classes/T.uc")).unwrap();
+    let codes: Vec<&str> = w.diagnostics(f).iter().map(|d| d.code).filter(|c| *c == "arg-type" || *c == "type-mismatch").collect();
+    assert_eq!(codes, vec!["arg-type"]);
+}

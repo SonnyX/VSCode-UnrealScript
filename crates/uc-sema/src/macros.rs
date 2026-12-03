@@ -338,6 +338,61 @@ impl Workspace {
         None
     }
 
+    /// every `` `define`` in the workspace's .uci files, sorted by name then path
+    pub fn all_macros(&self) -> Vec<MacroDef> {
+        let mut out: Vec<MacroDef> = self
+            .all_uci()
+            .flat_map(|f| scan_defines(&self.file(f).text, f))
+            .collect();
+        out.sort_by_cached_key(|d| {
+            (
+                d.name.to_ascii_lowercase(),
+                self.file(d.file).path.to_string_lossy().to_ascii_lowercase(),
+                d.span.start,
+            )
+        });
+        out
+    }
+
+    /// every use of the macro `d` (`` `Name``, `` `{Name}``, `` `Name(..)``), in code and in other
+    /// macros' bodies, where that use sees this definition: (file, span of `` `Name``)
+    pub fn macro_uses(&self, d: &MacroDef) -> Vec<(FileId, Span)> {
+        let lname = d.name.to_ascii_lowercase();
+        let mut out = vec![];
+        for i in 0..self.files.len() as u32 {
+            let f = FileId(i);
+            let text = &self.file(f).text;
+            if !text.to_ascii_lowercase().contains(&lname) {
+                continue;
+            }
+            let mut hits: Vec<(usize, usize)> = directives(text)
+                .into_iter()
+                .filter(|(_, n, _)| *n == lname)
+                .map(|(s, _, e)| (s, e))
+                .collect();
+            // uses inside `define bodies (which directives() skips)
+            for od in scan_defines(text, f) {
+                let (body, off) = define_body_text(text, &od);
+                for (s, n, e) in directives(&body) {
+                    if n == lname {
+                        hits.push((off as usize + s, off as usize + e));
+                    }
+                }
+            }
+            if hits.is_empty() {
+                continue;
+            }
+            let seen = self.find_macro(f, &lname);
+            if !seen.is_some_and(|x| x.file == d.file && x.name_span == d.name_span) {
+                continue;
+            }
+            hits.sort();
+            hits.dedup();
+            out.extend(hits.into_iter().map(|(s, e)| (f, Span::new(s as u32, e as u32))));
+        }
+        out
+    }
+
     /// every macro visible in `fid` (for completion)
     pub fn visible_macros(&self, fid: FileId) -> Vec<MacroDef> {
         let mut seen = HashSet::new();
@@ -492,6 +547,148 @@ impl Workspace {
         }
         // drop empty / whitespace-only regions
         out.retain(|(sp, _)| text[sp.start as usize..sp.end as usize].trim().len() > 0);
+        out
+    }
+}
+
+/// the body of a `` `define`` as it sits in `text`, with `\` line continuations blanked so
+/// offsets match the file: (body text, offset of its start in `text`)
+pub fn define_body_text(text: &str, d: &MacroDef) -> (String, u32) {
+    let mut start = d.name_span.end as usize + d.params.as_ref().map(|p| p.len()).unwrap_or(0);
+    let end = (d.span.end as usize).min(text.len());
+    start = start.min(end);
+    let body: String = text[start..end]
+        .chars()
+        .map(|c| if c == '\\' { ' ' } else { c })
+        .collect();
+    (body, start as u32)
+}
+
+/// split a macro use as written (`` `Name``, `` `{Name}``, `` `Name(a, b)``) into its name and
+/// argument texts
+pub fn split_use(text: &str) -> Option<(String, Vec<String>)> {
+    let (name, args) = split_use_at(text)?;
+    Some((
+        name,
+        args.into_iter()
+            .map(|(s, e)| text[s..e].to_string())
+            .collect(),
+    ))
+}
+
+/// like [`split_use`], with each argument as a trimmed byte range of `text`
+pub fn split_use_at(text: &str) -> Option<(String, Vec<(usize, usize)>)> {
+    let t = text.strip_prefix('`')?;
+    let mut at = 1;
+    let t = match t.strip_prefix('{') {
+        Some(r) => {
+            at += 1;
+            r
+        }
+        None => t,
+    };
+    let n = t.bytes().take_while(|&c| is_id(c)).count();
+    if n == 0 {
+        return None;
+    }
+    let name = t[..n].to_string();
+    at += n;
+    if text[at..].starts_with('}') {
+        at += 1;
+    }
+    let mut args = vec![];
+    let rest = &text[at..];
+    if rest.starts_with('(') && rest.ends_with(')') && rest.len() >= 2 {
+        let inner = &rest[1..rest.len() - 1];
+        args = split_args_at(inner)
+            .into_iter()
+            .map(|(s, e)| (at + 1 + s, at + 1 + e))
+            .collect();
+    }
+    Some((name, args))
+}
+
+fn split_args(s: &str) -> Vec<String> {
+    split_args_at(s)
+        .into_iter()
+        .map(|(a, b)| s[a..b].to_string())
+        .collect()
+}
+
+/// top-level comma split, respecting brackets and strings; trimmed byte ranges
+fn split_args_at(s: &str) -> Vec<(usize, usize)> {
+    let b = s.as_bytes();
+    let (mut out, mut depth, mut start, mut i) = (vec![], 0i32, 0, 0);
+    let trim = |a: usize, e: usize| {
+        let sub = &s[a..e];
+        let lead = sub.len() - sub.trim_start().len();
+        (a + lead, a + lead + sub.trim().len())
+    };
+    while i < b.len() {
+        match b[i] {
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' => depth -= 1,
+            b'"' => {
+                i += 1;
+                while i < b.len() && b[i] != b'"' {
+                    if b[i] == b'\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            b',' if depth == 0 => {
+                out.push(trim(start, i));
+                start = i + 1;
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    if !s.trim().is_empty() {
+        out.push(trim(start, s.len()));
+    }
+    out
+}
+
+impl MacroDef {
+    /// the body with `` `Param`` / `` `{Param}`` replaced by the given argument texts
+    pub fn expand(&self, args: &[String]) -> String {
+        let Some(params) = &self.params else {
+            return self.body.clone();
+        };
+        let names: Vec<String> = split_args(params.trim_start_matches('(').trim_end_matches(')'))
+            .into_iter()
+            .map(|p| p.to_ascii_lowercase())
+            .collect();
+        let b = self.body.as_bytes();
+        let mut out = String::with_capacity(self.body.len());
+        let mut i = 0;
+        while i < b.len() {
+            if b[i] == b'`' {
+                let mut j = i + 1;
+                let braced = j < b.len() && b[j] == b'{';
+                if braced {
+                    j += 1;
+                }
+                let ns = j;
+                while j < b.len() && is_id(b[j]) {
+                    j += 1;
+                }
+                let lname = self.body[ns..j].to_ascii_lowercase();
+                if let Some(k) = names.iter().position(|p| *p == lname) {
+                    if braced && j < b.len() && b[j] == b'}' {
+                        j += 1;
+                    }
+                    out.push_str(args.get(k).map(|s| s.as_str()).unwrap_or(""));
+                    i = j;
+                    continue;
+                }
+            }
+            let ch = self.body[i..].chars().next().unwrap();
+            out.push(ch);
+            i += ch.len_utf8();
+        }
         out
     }
 }

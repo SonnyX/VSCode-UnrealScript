@@ -161,11 +161,11 @@ dependencies = [
 
 [[package]]
 name = "uc-crash"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "uc-lsp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "crossbeam-channel",
  "lsp-server",
@@ -179,7 +179,7 @@ dependencies = [
 
 [[package]]
 name = "uc-mcp"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "serde_json",
  "uc-crash",
@@ -189,14 +189,14 @@ dependencies = [
 
 [[package]]
 name = "uc-sema"
-version = "1.0.0"
+version = "1.1.0"
 dependencies = [
  "uc-syntax",
 ]
 
 [[package]]
 name = "uc-syntax"
-version = "1.0.0"
+version = "1.1.0"
 
 [[package]]
 name = "unicode-ident"

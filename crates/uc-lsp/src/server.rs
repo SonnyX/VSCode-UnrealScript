@@ -676,7 +676,7 @@ impl<'c> Server<'c> {
                     return Ok(d);
                 }
                 let sym = self.ws.occurrence_at(f, off).and_then(|o| o.sym);
-                match sym.as_ref().and_then(|s| self.ws.sym_location(s)) {
+                match sym.as_ref().and_then(|s| self.ws.definition_location(s)) {
                     Some((df, sp)) => {
                         let mut locs = vec![self.location(df, sp)];
                         if let Some(Sym::Var(vf, vi)) = &sym {
@@ -722,6 +722,9 @@ impl<'c> Server<'c> {
                 let f = self.file_of(&p.text_document_position.text_document.uri)?;
                 let off = self.offset(f, p.text_document_position.position);
                 let Some(s) = self.ws.occurrence_at(f, off).and_then(|o| o.sym) else {
+                    if let Some(r) = self.macro_references(f, off, p.context.include_declaration) {
+                        return Ok(r);
+                    }
                     return Ok(json!([]));
                 };
                 let refs = self.ws.references(&s);

@@ -274,6 +274,12 @@ impl<'w> Linter<'w> {
                         }
                         continue;
                     }
+                    // a literal of the wrong kind is already reported by arg-type
+                    if let Expr::Lit(l, _) = a {
+                        if super::lit_mismatch(l, &pt).is_some() {
+                            continue;
+                        }
+                    }
                     if let Some(why) = self.misfit(&pt, &at).or_else(|| self.enum_misfit(&pt, &at, a)) {
                         hits.push((a.span(), "type-mismatch", format!("argument {} of {} is a {}: {}", p.name, f.name, self.ws.ty_name(&pt), why)));
                     }

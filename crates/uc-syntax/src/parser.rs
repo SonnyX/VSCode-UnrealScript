@@ -1739,13 +1739,24 @@ impl<'a> Parser<'a> {
                         if self.is_op("(") {
                             outer = self.parse_args()?;
                         }
-                        // class expression: primary + member chain (no call)
+                        // class expression: primary + member/index chain (no call):
+                        // `new(Outer) Seats[i].Gun.LightClass`
                         let mut c = self.parse_primary()?;
-                        while self.is_op(".") {
-                            self.bump();
-                            let name = self.ident()?;
-                            let span = c.span().to(name.span);
-                            c = Expr::Member { obj: Box::new(c), name, span };
+                        loop {
+                            if self.is_op(".") {
+                                self.bump();
+                                let name = self.ident()?;
+                                let span = c.span().to(name.span);
+                                c = Expr::Member { obj: Box::new(c), name, span };
+                            } else if self.is_op("[") {
+                                self.bump();
+                                let idx = self.parse_expr()?;
+                                self.expect_op("]")?;
+                                let span = Span::new(c.span().start, self.prev_end());
+                                c = Expr::Index { obj: Box::new(c), index: Box::new(idx), span };
+                            } else {
+                                break;
+                            }
                         }
                         let mut template = None;
                         if self.is_op("(") {

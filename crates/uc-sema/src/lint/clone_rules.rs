@@ -14,6 +14,7 @@ impl<'w> Linter<'w> {
         }
         let ix = ws.clone_index();
         let class = self.class.clone();
+        let path = |f: crate::FileId| ws.file(f).path.to_string_lossy().to_ascii_lowercase();
         let related = |other: &str| ws.is_subclass(&class, other) || ws.is_subclass(other, &class);
         let mut hits = vec![];
         for p in prints {
@@ -30,7 +31,11 @@ impl<'w> Linter<'w> {
                 same.push((f, i));
             }
             if p.tokens >= 60 && !same.is_empty() {
-                let (f, i) = same[0];
+                // name an exact copy when there is one; the path keeps the pick stable
+                let (f, i) = *same
+                    .iter()
+                    .min_by_key(|(f, i)| (ws.file(*f).prints[*i as usize].raw_hash != p.raw_hash, path(*f), *i))
+                    .unwrap();
                 let op = &ws.file(f).prints[i as usize];
                 let oc = ws.class_of(f).unwrap();
                 let fname = ws.file(f).text[op.name_span.start as usize..op.name_span.end as usize].to_string();
@@ -71,7 +76,11 @@ impl<'w> Linter<'w> {
                     continue;
                 }
                 let s = sketch_similarity(&p.sketch, &op.sketch);
-                if s >= 0.75 && best.map(|b| s > b.0).unwrap_or(true) {
+                let better = match best {
+                    None => true,
+                    Some(b) => s > b.0 || (s == b.0 && (path(f), i) < (path(b.1), b.2)),
+                };
+                if s >= 0.75 && better {
                     best = Some((s, f, i));
                 }
             }
